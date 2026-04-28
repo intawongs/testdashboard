@@ -1,37 +1,62 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="th">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manufacturing KPI Dashboard</title>
+    <title>Manufacturing KPI Dashboard - Cyberpunk Edition</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
     <style>
         body {
-            background-color: #1a1a1a;
-            color: #ffffff;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #0d0221;
+            color: #f0f0f0;
+            font-family: 'Orbitron', sans-serif;
             margin: 0;
             padding: 20px;
+            text-shadow: 0 0 2px rgba(255, 255, 255, 0.3);
         }
         h1 {
             text-align: center;
-            color: #4CAF50;
+            color: #ff00ff; /* Neon Pink */
+            text-transform: uppercase;
+            letter-spacing: 3px;
             margin-bottom: 40px;
+            text-shadow:
+                0 0 5px #ff00ff,
+                0 0 10px #ff00ff,
+                0 0 20px #ff00ff,
+                0 0 40px #ff00ff;
         }
         .chart-container {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-            gap: 25px;
+            gap: 30px;
             width: 95%;
             max-width: 1800px;
             margin: 0 auto;
         }
         .chart-box {
-            background-color: #2c2c2c;
+            background-color: rgba(13, 2, 33, 0.5); /* Transparent Dark Purple */
             padding: 20px;
-            border-radius: 10px;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            border-radius: 8px;
+            border: 1px solid #00ffff; /* Neon Blue */
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.4);
+            backdrop-filter: blur(5px);
+        }
+        /* For Webkit browsers */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0d0221;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #ff00ff;
+            border-radius: 5px;
+            box-shadow: 0 0 5px #ff00ff;
         }
     </style>
 </head>
@@ -53,16 +78,19 @@
     <script>
         const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRcFANG5uM507LLQdcp45o2blx7Omq7RUgjmczBvmcRaq-nVQQUCO9CUiKvbliHTUMTvRaq1B3p3myc/pub?gid=0&single=true&output=csv';
 
-        // --- Chart.js Global Settings for Dark Theme ---
-        Chart.defaults.color = '#ccc';
-        Chart.defaults.borderColor = '#444';
+        // --- Chart.js Global Settings for Cyberpunk Theme ---
+        Chart.defaults.color = '#cccccc';
+        Chart.defaults.borderColor = 'rgba(0, 255, 255, 0.2)'; /* Faint Neon Blue */
+        Chart.defaults.font.family = "'Orbitron', sans-serif";
 
-        // --- Utility Functions ---
+        // --- Utility Functions (no change) ---
         const calculateAverage = (numbers) => {
+            if (numbers.length === 0) return 0;
             const sum = numbers.reduce((acc, val) => acc + val, 0);
             return sum / numbers.length;
         };
         const calculateStdDev = (numbers) => {
+            if (numbers.length === 0) return 0;
             const avg = calculateAverage(numbers);
             const squareDiffs = numbers.map(val => (val - avg) ** 2);
             const avgSquareDiff = calculateAverage(squareDiffs);
@@ -84,7 +112,7 @@
                             machine: row.Machine || 'Unknown',
                             lacquerName: row['Lacquer Name'],
                             filmWeights: filmWeights,
-                            avgFilmWeight: filmWeights.length > 0 ? calculateAverage(filmWeights) : 0
+                            avgFilmWeight: calculateAverage(filmWeights)
                         };
                     });
                     
@@ -108,28 +136,24 @@
                     datasets: [{
                         label: 'Average Film Weight (gsm)',
                         data: data.map(row => row.avgFilmWeight),
-                        borderColor: '#4CAF50',
-                        backgroundColor: 'rgba(76, 175, 80, 0.2)',
+                        borderColor: '#ff00ff', // Neon Pink
+                        backgroundColor: 'rgba(255, 0, 255, 0.2)',
+                        pointBackgroundColor: '#ff00ff',
+                        pointBorderColor: '#fff',
+                        pointHoverRadius: 7,
                         fill: true,
-                        tension: 0.1
+                        tension: 0.3
                     }]
                 },
                 options: {
                     responsive: true,
                     plugins: {
-                        title: {
-                            display: true,
-                            text: 'KPI 1: Average Film Weight Over Time'
-                        }
+                        title: { display: true, text: 'KPI 1: AVERAGE FILM WEIGHT OVER TIME', color: '#00ffff', font: { size: 16 }},
+                        legend: { labels: { color: '#f0f0f0' }}
                     },
                     scales: {
-                        y: {
-                            beginAtZero: false,
-                            title: {
-                                display: true,
-                                text: 'Film Weight (gsm)'
-                            }
-                        }
+                        y: { title: { display: true, text: 'Film Weight (gsm)', color: '#00ffff' }, ticks: { color: '#ccc' }, grid: { color: Chart.defaults.borderColor }},
+                        x: { title: { display: true, text: 'DateTime', color: '#00ffff' }, ticks: { color: '#ccc' }, grid: { color: 'rgba(0,0,0,0)' }}
                     }
                 }
             });
@@ -140,9 +164,7 @@
             const machineData = {};
             data.forEach(row => {
                 if (row.machine !== 'Unknown' && row.filmWeights.length > 0) {
-                    if (!machineData[row.machine]) {
-                        machineData[row.machine] = [];
-                    }
+                    if (!machineData[row.machine]) machineData[row.machine] = [];
                     machineData[row.machine].push(...row.filmWeights);
                 }
             });
@@ -157,34 +179,19 @@
                 data: {
                     labels: labels,
                     datasets: [
-                        {
-                            label: 'Average Film Weight',
-                            data: avgData,
-                            backgroundColor: '#2196F3'
-                        },
-                        {
-                            label: 'Standard Deviation',
-                             data: stdDevData,
-                            backgroundColor: '#FFC107'
-                        }
+                        { label: 'Average Film Weight', data: avgData, backgroundColor: 'rgba(0, 255, 255, 0.7)', borderColor: '#00ffff', borderWidth: 1 },
+                        { label: 'Standard Deviation', data: stdDevData, backgroundColor: 'rgba(255, 0, 255, 0.7)', borderColor: '#ff00ff', borderWidth: 1 }
                     ]
                 },
                 options: {
-                     responsive: true,
+                    responsive: true,
                     plugins: {
-                        title: {
-                            display: true,
-                            text: 'KPI 2: Machine Performance (Avg & StdDev)'
-                        }
+                        title: { display: true, text: 'KPI 2: MACHINE PERFORMANCE (AVG & STDDEV)', color: '#00ffff', font: { size: 16 }},
+                        legend: { labels: { color: '#f0f0f0' }}
                     },
                     scales: {
-                        y: {
-                            beginAtZero: true,
-                             title: {
-                                display: true,
-                                text: 'Film Weight (gsm)'
-                            }
-                        }
+                        y: { title: { display: true, text: 'Film Weight (gsm)', color: '#00ffff' }, ticks: { color: '#ccc' }, grid: { color: Chart.defaults.borderColor }},
+                        x: { ticks: { color: '#ccc' }, grid: { color: 'rgba(0,0,0,0)' } }
                     }
                 }
             });
@@ -193,7 +200,7 @@
         // --- KPI 3: Lacquer Usage ---
         function renderLacquerUsage(data) {
             const lacquerCounts = data.reduce((acc, row) => {
-                acc[row.lacquerName] = (acc[row.lacquerName] || 0) + 1;
+                if (row.lacquerName) acc[row.lacquerName] = (acc[row.lacquerName] || 0) + 1;
                 return acc;
             }, {});
             
@@ -208,20 +215,16 @@
                     datasets: [{
                         label: 'Usage Count',
                         data: counts,
-                        backgroundColor: [
-                            '#4CAF50', '#2196F3', '#FFC107', '#E91E63', '#9C27B0',
-                            '#3F51B5', '#00BCD4', '#FF9800', '#795548', '#607D8B'
-                        ],
+                        backgroundColor: ['#ff00ff', '#00ffff', '#9e00ff', '#33ff00', '#ff5500', '#ffff00'],
+                        borderColor: '#0d0221',
                         hoverOffset: 4
                     }]
                 },
                 options: {
                     responsive: true,
-                     plugins: {
-                        title: {
-                            display: true,
-                            text: 'KPI 3: Lacquer Usage'
-                        }
+                    plugins: {
+                        title: { display: true, text: 'KPI 3: LACQUER USAGE', color: '#00ffff', font: { size: 16 }},
+                        legend: { position: 'top', labels: { color: '#f0f0f0' }}
                     }
                 }
             });
@@ -232,4 +235,3 @@
     </script>
 </body>
 </html>
-
