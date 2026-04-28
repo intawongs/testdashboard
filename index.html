@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manufacturing KPI Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <style>
+        body {
+            background-color: #1a1a1a;
+            color: #ffffff;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+            color: #4CAF50;
+            margin-bottom: 40px;
+        }
+        .chart-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 25px;
+            width: 95%;
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+        .chart-box {
+            background-color: #2c2c2c;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+    <h1>Manufacturing KPI Dashboard</h1>
+
+    <div class="chart-container">
+        <div class="chart-box">
+            <canvas id="filmWeightOverTime"></canvas>
+        </div>
+        <div class="chart-box">
+            <canvas id="filmWeightByMachine"></canvas>
+        </div>
+        <div class="chart-box">
+            <canvas id="lacquerUsage"></canvas>
+        </div>
+    </div>
+
+    <script>
+        const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRcFANG5uM507LLQdcp45o2blx7Omq7RUgjmczBvmcRaq-nVQQUCO9CUiKvbliHTUMTvRaq1B3p3myc/pub?gid=0&single=true&output=csv';
+
+        // --- Chart.js Global Settings for Dark Theme ---
+        Chart.defaults.color = '#ccc';
+        Chart.defaults.borderColor = '#444';
+
+        // --- Utility Functions ---
+        const calculateAverage = (numbers) => {
+            const sum = numbers.reduce((acc, val) => acc + val, 0);
+            return sum / numbers.length;
+        };
+        const calculateStdDev = (numbers) => {
+            const avg = calculateAverage(numbers);
+            const squareDiffs = numbers.map(val => (val - avg) ** 2);
+            const avgSquareDiff = calculateAverage(squareDiffs);
+            return Math.sqrt(avgSquareDiff);
+        };
+
+        // --- Data Fetching and Processing ---
+        async function fetchDataAndRenderCharts() {
+            Papa.parse(CSV_URL, {
+                download: true,
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    const data = results.data.map(row => {
+                        const filmWeightsStr = row['Film Weight (gsm)'] || '';
+                        const filmWeights = filmWeightsStr.trim().split(/\s+/).map(Number).filter(n => !isNaN(n));
+                        return {
+                            dateTime: row.DateTime,
+                            machine: row.Machine || 'Unknown',
+                            lacquerName: row['Lacquer Name'],
+                            filmWeights: filmWeights,
+                            avgFilmWeight: filmWeights.length > 0 ? calculateAverage(filmWeights) : 0
+                        };
+                    });
+                    
+                    renderFilmWeightOverTime(data);
+                    renderFilmWeightByMachine(data);
+                    renderLacquerUsage(data);
+                },
+                error: function(error) {
+                    console.error("Error fetching or parsing CSV:", error);
+                }
+            });
+        }
+        
+        // --- KPI 1: Average Film Weight Over Time ---
+        function renderFilmWeightOverTime(data) {
+            const ctx = document.getElementById('filmWeightOverTime').getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.map(row => row.dateTime),
+                    datasets: [{
+                        label: 'Average Film Weight (gsm)',
+                        data: data.map(row => row.avgFilmWeight),
+                        borderColor: '#4CAF50',
+                        backgroundColor: 'rgba(76, 175, 80, 0.2)',
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'KPI 1: Average Film Weight Over Time'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: 'Film Weight (gsm)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // --- KPI 2: Film Weight by Machine ---
+        function renderFilmWeightByMachine(data) {
+            const machineData = {};
+            data.forEach(row => {
+                if (row.machine !== 'Unknown' && row.filmWeights.length > 0) {
+                    if (!machineData[row.machine]) {
+                        machineData[row.machine] = [];
+                    }
+                    machineData[row.machine].push(...row.filmWeights);
+                }
+            });
+
+            const labels = Object.keys(machineData);
+            const avgData = labels.map(machine => calculateAverage(machineData[machine]));
+            const stdDevData = labels.map(machine => calculateStdDev(machineData[machine]));
+
+            const ctx = document.getElementById('filmWeightByMachine').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Average Film Weight',
+                            data: avgData,
+                            backgroundColor: '#2196F3'
+                        },
+                        {
+                            label: 'Standard Deviation',
+                             data: stdDevData,
+                            backgroundColor: '#FFC107'
+                        }
+                    ]
+                },
+                options: {
+                     responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'KPI 2: Machine Performance (Avg & StdDev)'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                             title: {
+                                display: true,
+                                text: 'Film Weight (gsm)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- KPI 3: Lacquer Usage ---
+        function renderLacquerUsage(data) {
+            const lacquerCounts = data.reduce((acc, row) => {
+                acc[row.lacquerName] = (acc[row.lacquerName] || 0) + 1;
+                return acc;
+            }, {});
+            
+            const labels = Object.keys(lacquerCounts);
+            const counts = Object.values(lacquerCounts);
+
+            const ctx = document.getElementById('lacquerUsage').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Usage Count',
+                        data: counts,
+                        backgroundColor: [
+                            '#4CAF50', '#2196F3', '#FFC107', '#E91E63', '#9C27B0',
+                            '#3F51B5', '#00BCD4', '#FF9800', '#795548', '#607D8B'
+                        ],
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                     plugins: {
+                        title: {
+                            display: true,
+                            text: 'KPI 3: Lacquer Usage'
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Initial Load ---
+        document.addEventListener('DOMContentLoaded', fetchDataAndRenderCharts);
+    </script>
+</body>
+</html>
+
